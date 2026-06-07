@@ -1,0 +1,38 @@
+version: "3.9"
+
+services:
+  account-service:
+    build:
+      context: ./account-service
+      dockerfile: Dockerfile
+    container_name: account-service
+    ports:
+      - "8001:8001"
+    environment:
+      ACCOUNT_DATABASE_URL: "sqlite+aiosqlite:///./account.db"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  event-gateway:
+    build:
+      context: ./event-gateway
+      dockerfile: Dockerfile
+    container_name: event-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      GATEWAY_DATABASE_URL: "sqlite+aiosqlite:///./gateway.db"
+      GATEWAY_ACCOUNT_SERVICE_URL: "http://account-service:8001"
+    depends_on:
+      account-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
